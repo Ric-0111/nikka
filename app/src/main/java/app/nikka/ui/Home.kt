@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -229,7 +230,11 @@ fun HomeScreen(v: Int, ui: Ui) {
                 val now = logic.s.run?.id == x.id
                 if (index > 0) Divider()
                 ListRow(
-                    if (now) Modifier.background(C.now, RoundedCornerShape(12.dp)) else Modifier,
+                    if (now) Modifier.drawBehind {
+                        // 左右に 6dp はみ出して塗る（HTML の .row.now と同じ）
+                        val out = 6.dp.toPx()
+                        drawRoundRect(C.now, Offset(-out, 0f), Size(size.width + out * 2, size.height), CornerRadius(12.dp.toPx()))
+                    } else Modifier,
                 ) {
                     Check(done, "${x.name}の完了") { Store.act { check(x.id) } }
                     RowIc(x.icon)
