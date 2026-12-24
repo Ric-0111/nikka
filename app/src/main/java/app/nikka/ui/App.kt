@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -30,8 +31,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import app.nikka.Store
 import kotlinx.coroutines.delay
@@ -69,37 +70,36 @@ fun App() {
             delay(250)
         }
     }
-    val v = Store.version
+    Store.version
     val scroll = rememberScrollState()
     LaunchedEffect(ui.scrollRequest) { scroll.scrollTo(0) }
-    val fade = remember { Animatable(1f) }
-    LaunchedEffect(ui.view) {
-        fade.snapTo(0f)
-        fade.animateTo(1f, tween(250))
-    }
+    // 画面ごとに作り直し、最初の1コマから透明で始める
+    val fade = remember(ui.view) { Animatable(0f) }
+    LaunchedEffect(fade) { fade.animateTo(1f, tween(250)) }
     BackHandler(ui.view != "home") { ui.go("home") }
 
     CompositionLocalProvider(LocalFrame provides frame) {
         Box(Modifier.fillMaxSize().background(C.bg).imePadding()) {
-            Box(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(scroll), contentAlignment = Alignment.TopCenter) {
+            // focusable: ダイアログを閉じたとき、入力欄に勝手にフォーカスが移ってキーボードが出るのを防ぐ
+            Box(Modifier.fillMaxSize().statusBarsPadding().focusable().verticalScroll(scroll), contentAlignment = Alignment.TopCenter) {
                 Column(
-                    Modifier.widthIn(max = 420.dp).fillMaxWidth().alpha(fade.value)
+                    Modifier.widthIn(max = 420.dp).fillMaxWidth().graphicsLayer { alpha = fade.value }
                         .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 100.dp),
                 ) {
                     key(ui.view) {
                         when (ui.view) {
-                            "edit" -> EditScreen(v, ui)
-                            "log" -> LogScreen(v, ui)
-                            "set" -> SettingsScreen(v, ui)
-                            else -> HomeScreen(v, ui)
+                            "edit" -> EditScreen(ui)
+                            "log" -> LogScreen(ui)
+                            "set" -> SettingsScreen(ui)
+                            else -> HomeScreen(ui)
                         }
                     }
                 }
             }
             Toast(Modifier.align(Alignment.BottomCenter))
             Nav(ui.view, ui, Modifier.align(Alignment.BottomCenter))
-            Dialogs(v, ui)
-            RingDialog(v, ui)
+            Dialogs(ui)
+            RingDialog(ui)
         }
     }
 }
@@ -125,12 +125,12 @@ private fun Toast(modifier: Modifier) {
     val message = Store.toast ?: return
     LaunchedEffect(message) {
         delay(2500)
-        Store.toast = null
+        Store.clearToast()
     }
     Box(
         modifier.navigationBarsPadding().padding(bottom = 80.dp, start = 20.dp, end = 20.dp)
             .background(Color(0xFF333333), CircleShape).padding(horizontal = 18.dp, vertical = 10.dp),
-    ) { Txt(message, color = Color.White) }
+    ) { Txt(message.text, color = Color.White) }
 }
 
 @Composable

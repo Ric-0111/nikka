@@ -3,6 +3,7 @@ package app.nikka.ui
 import android.app.TimePickerDialog
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,7 +46,7 @@ import androidx.compose.ui.window.Dialog as Window
 
 /** 開いているダイアログ */
 sealed interface Dialog {
-    class EditItem(val index: Int?) : Dialog
+    class EditItem(val index: Int?, val routine: String) : Dialog
     class Confirm(val message: String, val run: () -> Unit) : Dialog
     class Pick(val options: List<Pair<String, String>>, val selected: String) : Dialog
 }
@@ -63,7 +64,7 @@ private fun Sheet(
     val view = LocalView.current
     SideEffect { (view.parent as? DialogWindowProvider)?.window?.setDimAmount(.27f) }
     Column(
-        Modifier.fillMaxWidth(.92f).widthIn(max = 400.dp).background(color, RoundedCornerShape(20.dp)),
+        Modifier.fillMaxWidth(.92f).widthIn(max = 400.dp).background(color, RoundedCornerShape(20.dp)).focusable(),
         content = content,
     )
 }
@@ -96,7 +97,8 @@ private fun Buttons(content: @Composable () -> Unit) = Row(
 ) { content() }
 
 @Composable
-fun Dialogs(v: Int, ui: Ui) {
+fun Dialogs(ui: Ui) {
+    Store.version // 変更があれば描き直す（読むことで購読する）
     val close = { ui.dialog = null }
     when (val d = ui.dialog) {
         null -> {}
@@ -134,7 +136,7 @@ private fun ItemForm(ui: Ui, d: Dialog.EditItem, close: () -> Unit) {
     val context = LocalContext.current
     val logic = Store.logic
     val original = remember(d) {
-        d.index?.let { logic.current().items.getOrNull(it) }?.copy()
+        d.index?.let { logic.item(d.routine, it) }?.copy()
             ?: Item(logic.uid(), "", "book", "08:00")
     }
     var name by remember(d) { mutableStateOf(original.name) }
@@ -176,7 +178,10 @@ private fun ItemForm(ui: Ui, d: Dialog.EditItem, close: () -> Unit) {
             error?.let { Txt(it, size = 12.sp, color = C.red) }
             Buttons {
                 if (d.index != null) Pill("削除") {
-                    ui.dialog = Dialog.Confirm("この項目を削除しますか？") { Store.act { deleteItem(d.index) } }
+                    ui.dialog = Dialog.Confirm("この項目を削除しますか？") { Store.act {
+                        s.cur = d.routine
+                        deleteItem(d.index)
+                    } }
                 }
                 Pill("キャンセル", onClick = close)
                 Pill("保存", primary = true) {
@@ -191,7 +196,10 @@ private fun ItemForm(ui: Ui, d: Dialog.EditItem, close: () -> Unit) {
                             name = name, icon = icon, type = type, time = time,
                             min = (minutes ?: original.min).coerceIn(1, 1440), alarm = alarm, auto = auto,
                         )
-                        Store.act { saveItem(d.index, item) }
+                        Store.act {
+                            s.cur = d.routine
+                            saveItem(d.index, item)
+                        }
                         close()
                     }
                 }
@@ -268,7 +276,8 @@ fun RingContent(onStop: () -> Unit, onSnooze: () -> Unit) {
 }
 
 @Composable
-fun RingDialog(v: Int, ui: Ui) {
+fun RingDialog(ui: Ui) {
+    Store.version // 変更があれば描き直す（読むことで購読する）
     if (Store.state.ring == null) return
     Sheet({}, color = C.cream, dismissible = false) {
         RingContent(

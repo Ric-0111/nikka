@@ -35,8 +35,12 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // 不要なコードを除き、起動と画面の動きを軽くする
+            isMinifyEnabled = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            // CHECK_BUILD は画面の自動確認用。配布には使わない
             signingConfig = signingConfigs.findByName("release")
+                ?: signingConfigs.getByName("debug").takeIf { System.getenv("CHECK_BUILD") != null }
         }
     }
 

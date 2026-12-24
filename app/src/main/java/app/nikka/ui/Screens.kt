@@ -1,5 +1,7 @@
 package app.nikka.ui
 
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -60,7 +62,7 @@ private fun Segments(options: List<Pair<String, String>>, selected: String, onSe
         options.forEach { (value, label) ->
             val on = value == selected
             Box(
-                Modifier.weight(1f).tap { onSelect(value) }
+                Modifier.weight(1f).tap { onSelect(value) }.semantics { this.selected = on }
                     .then(if (on) Modifier.softShadow(androidx.compose.ui.graphics.Color(0x11000000), 8.dp, 2.dp, 20.dp).background(C.white, CircleShape) else Modifier)
                     .padding(9.dp),
                 contentAlignment = Alignment.Center,
@@ -69,7 +71,8 @@ private fun Segments(options: List<Pair<String, String>>, selected: String, onSe
     }
 
 @Composable
-fun EditScreen(v: Int, ui: Ui) {
+fun EditScreen(ui: Ui) {
+    Store.version // 変更があれば描き直す（読むことで購読する）
     val logic = Store.logic
     val r = logic.current()
     Header(
@@ -104,7 +107,7 @@ fun EditScreen(v: Int, ui: Ui) {
             listOf(1, 2, 3, 4, 5, 6, 0).forEach { w ->
                 val on = w in days
                 Box(
-                    Modifier.size(40.dp).tap { Store.act { toggleWeekday(w) } }.background(if (on) C.gd else C.l, CircleShape),
+                    Modifier.size(40.dp).tap { Store.act { toggleWeekday(w) } }.semantics { this.selected = on }.background(if (on) C.gd else C.l, CircleShape),
                     contentAlignment = Alignment.Center,
                 ) { Txt("日月火水木金土"[w].toString(), color = if (on) C.white else C.t) }
             }
@@ -151,7 +154,7 @@ fun EditScreen(v: Int, ui: Ui) {
                             .padding(horizontal = 4.dp, vertical = 10.dp),
                     ) { Txt("⠿", color = androidx.compose.ui.graphics.Color(0xFF999999)) }
                     RowIc(x.icon)
-                    Txt(x.name, Modifier.weight(1f).tap { ui.dialog = Dialog.EditItem(i) }.padding(vertical = 8.dp))
+                    Txt(x.name, Modifier.weight(1f).tap { ui.dialog = Dialog.EditItem(i, r.id) }.padding(vertical = 8.dp))
                     Box(Modifier.background(C.l, CircleShape).padding(horizontal = 12.dp, vertical = 5.dp)) {
                         Txt(logic.label(x), font = Jost, maxLines = 1)
                     }
@@ -160,19 +163,25 @@ fun EditScreen(v: Int, ui: Ui) {
             }
         }
     }
-    Wide("＋ 項目を追加") { ui.dialog = Dialog.EditItem(null) }
+    Wide("＋ 項目を追加") { ui.dialog = Dialog.EditItem(null, r.id) }
     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
         Pill("複製") { Store.act { duplicate() } }
         Pill("削除") {
             if (logic.canDeleteRoutine()) {
-                ui.dialog = Dialog.Confirm("このルーティーンを削除しますか？") { Store.act { deleteRoutine() } }
+                ui.dialog = Dialog.Confirm("このルーティーンを削除しますか？") {
+                    Store.act {
+                        s.cur = r.id
+                        deleteRoutine()
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-fun LogScreen(v: Int, ui: Ui) {
+fun LogScreen(ui: Ui) {
+    Store.version // 変更があれば描き直す（読むことで購読する）
     val logic = Store.logic
     val today = logic.date()
     val month: YearMonth = ui.month
@@ -239,7 +248,7 @@ fun LogScreen(v: Int, ui: Ui) {
                             val k = logic.day(month.atDay(n))
                             val on = k == selected
                             Column(
-                                Modifier.fillMaxWidth().height(42.dp).tap { ui.selected = k }
+                                Modifier.fillMaxWidth().height(42.dp).tap { ui.selected = k }.semantics { this.selected = on }
                                     .background(if (on) C.gd else androidx.compose.ui.graphics.Color.Transparent, CircleShape),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center,
@@ -279,7 +288,7 @@ private fun SoundCard(icon: String, title: String, sounds: List<Sound>, selected
                     if (sound == null) Spacer(Modifier.weight(1f)) else {
                         val on = sound.key == selected
                         Box(
-                            Modifier.weight(1f).heightIn(min = 40.dp).tap { onPick(sound) }
+                            Modifier.weight(1f).heightIn(min = 40.dp).tap { onPick(sound) }.semantics { this.selected = on }
                                 .background(if (on) C.gd else C.soft, RoundedCornerShape(12.dp)),
                             contentAlignment = Alignment.Center,
                         ) { Txt(sound.label, size = 12.sp, color = if (on) C.white else C.t) }
@@ -301,7 +310,8 @@ private fun Tile(modifier: Modifier, icon: String, label: String, color: android
     }
 
 @Composable
-fun SettingsScreen(v: Int, ui: Ui) {
+fun SettingsScreen(ui: Ui) {
+    Store.version // 変更があれば描き直す（読むことで購読する）
     val context = LocalContext.current
     val logic = Store.logic
     val set = logic.s.set
@@ -311,7 +321,7 @@ fun SettingsScreen(v: Int, ui: Ui) {
         if (uri == null) return@rememberLauncherForActivityResult
         runCatching {
             context.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(Store.state.toJson().toString().toByteArray()) }
-        }.onSuccess { Store.toast = "書き出しました" }.onFailure { Store.toast = "書き出せませんでした" }
+        }.onSuccess { Store.showToast("書き出しました") }.onFailure { Store.showToast("書き出せませんでした") }
     }
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
@@ -322,8 +332,8 @@ fun SettingsScreen(v: Int, ui: Ui) {
             it.ring = null
             it.snooze = null
             Store.replace(it)
-            Store.toast = "読み込みました"
-        }.onFailure { Store.toast = "Nikkaのデータではありません" }
+            Store.showToast("読み込みました")
+        }.onFailure { Store.showToast("Nikkaのデータではありません") }
     }
 
     Header("設定", left = { BackButton(ui) })
@@ -353,7 +363,7 @@ fun SettingsScreen(v: Int, ui: Ui) {
                 listOf(0, 5, 10).forEach { m ->
                     val on = set.snooze == m
                     Box(
-                        Modifier.widthIn(min = 46.dp).heightIn(min = 36.dp).tap { Store.act { s.set.snooze = m } }
+                        Modifier.widthIn(min = 46.dp).heightIn(min = 36.dp).tap { Store.act { s.set.snooze = m } }.semantics { this.selected = on }
                             .background(if (on) C.gd else C.soft, RoundedCornerShape(12.dp)),
                         contentAlignment = Alignment.Center,
                     ) { Txt(if (m > 0) "${m}分" else "なし", size = 12.sp, color = if (on) C.white else C.t) }

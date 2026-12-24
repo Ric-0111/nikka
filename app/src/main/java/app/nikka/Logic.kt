@@ -291,7 +291,9 @@ class Logic(
     }
 
     fun deleteItem(i: Int) {
-        current().items.removeAt(i)
+        val items = current().items
+        if (i !in items.indices) return
+        items.removeAt(i)
         sync()
         record()
     }

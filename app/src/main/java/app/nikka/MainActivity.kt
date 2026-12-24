@@ -41,6 +41,11 @@ class MainActivity : ComponentActivity() {
         Store.uiVisible = false
         super.onPause()
     }
+
+    override fun onStop() {
+        Store.flush()
+        super.onStop()
+    }
 }
 
 /** ロック中でも表示する、アラームの画面 */

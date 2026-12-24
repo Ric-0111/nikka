@@ -1,5 +1,7 @@
 package app.nikka.ui
 
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -20,6 +22,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -89,7 +92,8 @@ private fun Ring(progress: Float, content: @Composable () -> Unit) = Box(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Hero(v: Int) {
+private fun Hero() {
+    Store.version // 変更があれば描き直す（読むことで購読する）
     val frame = LocalFrame.current.intValue // 0.25秒ごとに描き直す
     val logic = Store.logic
     val s = logic.s
@@ -180,7 +184,8 @@ private fun Hero(v: Int) {
 }
 
 @Composable
-fun HomeScreen(v: Int, ui: Ui) {
+fun HomeScreen(ui: Ui) {
+    Store.version // 変更があれば描き直す（読むことで購読する）
     val context = LocalContext.current
     val logic = Store.logic
     val r = logic.current()
@@ -189,7 +194,7 @@ fun HomeScreen(v: Int, ui: Ui) {
         left = { RoundButton("設定", { ui.go("set") }) { Ic("menu", 20.dp) } },
         right = { RoundButton("ルーティンを編集", { ui.go("edit") }) { Ic("pencil", 20.dp) } },
     )
-    Hero(v)
+    Hero()
 
     val needsAlarm = logic.s.routines.any { q -> q.on && q.items.any { it.alarm } }
     val missing = if (needsAlarm) Alarms.missingPermission(context) else null
@@ -213,7 +218,7 @@ fun HomeScreen(v: Int, ui: Ui) {
             val on = q === r
             Box(
                 Modifier.alpha(if (!on && !logic.active(q)) .45f else 1f).heightIn(min = 36.dp)
-                    .tap { Store.act { s.cur = q.id } }
+                    .tap { Store.act { s.cur = q.id } }.semantics { this.selected = on }
                     .background(if (on) C.t else Color.Transparent, CircleShape)
                     .border(1.dp, if (on) C.t else Color(0xFFD9DDD2), CircleShape)
                     .padding(horizontal = 13.dp, vertical = 5.dp),
@@ -225,7 +230,7 @@ fun HomeScreen(v: Int, ui: Ui) {
     val shown = r.items.filter { logic.showDone || !logic.isDone(it.id) }
     if (shown.isNotEmpty()) {
         Card {
-            shown.forEachIndexed { index, x ->
+            shown.forEachIndexed { index, x -> key(x.id) {
                 val done = logic.isDone(x.id)
                 val now = logic.s.run?.id == x.id
                 if (index > 0) Divider()
@@ -247,7 +252,7 @@ fun HomeScreen(v: Int, ui: Ui) {
                     }
                     Txt(logic.label(x), size = 15.sp, color = C.gd, font = Jost, tabular = true, maxLines = 1)
                 }
-            }
+            } }
         }
     }
 

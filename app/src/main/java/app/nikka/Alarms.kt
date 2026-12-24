@@ -128,6 +128,7 @@ class AlarmReceiver : BroadcastReceiver() {
         val at = intent.getLongExtra(Alarms.EXTRA_AT, System.currentTimeMillis())
         Store.tick(since = at)
         Store.commit()
+        Store.flush()
         // 完了音を鳴らし終えるまでプロセスを残す
         val pending = goAsync()
         Handler(Looper.getMainLooper()).postDelayed({ pending.finish() }, 2500)
@@ -151,6 +152,7 @@ class ActionReceiver : BroadcastReceiver() {
             "stop" -> Store.act { quiet() }
             "snooze" -> Store.act { snooze() }
         }
+        Store.flush()
     }
 }
 

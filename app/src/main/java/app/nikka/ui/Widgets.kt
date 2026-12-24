@@ -1,5 +1,10 @@
 package app.nikka.ui
 
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -211,9 +216,10 @@ fun Wide(text: String, onClick: () -> Unit) = Box(
 @Composable
 fun Toggle(checked: Boolean, onChange: (Boolean) -> Unit) = Box(
     Modifier.size(48.dp, 28.dp).clip(CircleShape).background(if (checked) C.g else Color(0xFFD8D6D1))
-        .clickable { onChange(!checked) },
+        .toggleable(checked, role = Role.Switch, onValueChange = onChange),
 ) {
-    Box(Modifier.offset(x = if (checked) 23.dp else 3.dp, y = 3.dp).size(22.dp).background(C.white, CircleShape))
+    val x by animateDpAsState(if (checked) 23.dp else 3.dp, tween(150), label = "toggle")
+    Box(Modifier.offset(x = x, y = 3.dp).size(22.dp).background(C.white, CircleShape))
 }
 
 /** ラベル全体を押せるスイッチ行 */
@@ -236,7 +242,7 @@ fun SwitchRow(
 @Composable
 fun Check(on: Boolean, label: String, onClick: () -> Unit) = Box(
     // 見た目は 22dp、押せる範囲は広め
-    Modifier.size(22.dp).tap(label, onClick)
+    Modifier.size(22.dp).tap(label, onClick).semantics { this.selected = on }
         .background(if (on) C.g else Color.Transparent, CircleShape)
         .border(1.5.dp, if (on) C.g else Color(0xFFCDD3C6), CircleShape),
     contentAlignment = Alignment.Center,

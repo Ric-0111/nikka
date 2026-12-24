@@ -26,8 +26,8 @@ object Sounds {
                 c.resources.openRawResourceFd(sound.res).use { setDataSource(it.fileDescriptor, it.startOffset, it.length) }
                 setVolume(volume, volume)
                 setOnCompletionListener { this@Sounds.stop() }
-                prepare()
-                start()
+                setOnPreparedListener { it.start() }
+                prepareAsync()
             }
         }.getOrNull()
     }
