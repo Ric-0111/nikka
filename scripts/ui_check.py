@@ -105,6 +105,39 @@ while sh("getprop sys.boot_completed").strip() != "1":
 check("再起動後も鳴る", wait_ring(t))
 shot("11-after-reboot")
 
+# ドラッグで並べ替え
+sh(f"am force-stop {PKG}"); sh(f"run-as {PKG} rm files/nikka-v1.json"); launch()
+tap("ルーティンを編集")
+grips = []
+sh("uiautomator dump /sdcard/ui.xml")
+for n in ET.fromstring(sh("cat /sdcard/ui.xml")).iter("node"):
+    if n.get("text") == "⠿":
+        x1, y1, x2, y2 = map(int, re.findall(r"\d+", n.get("bounds")))
+        grips.append(((x1 + x2) // 2, (y1 + y2) // 2))
+if len(grips) >= 3:
+    sh(f"input swipe {grips[0][0]} {grips[0][1]} {grips[2][0]} {grips[2][1]} 1200"); time.sleep(2)
+names = [x["name"] for x in state()["routines"][0]["items"]]
+check("ドラッグで並べ替えできる", names[:3] == ["水を飲む", "朝食", "起きる"])
+shot("12-reordered")
+
+# 閉じて開き直しても残り時間が正しい
+tap("戻る"); tap("朝の身支度")
+sh(f"am force-stop {PKG}")
+s = state(); s["routines"][1]["on"] = True; s["cur"] = "go"
+adb("shell", f"run-as {PKG} sh -c 'cat > files/nikka-v1.json'", data=json.dumps(s, ensure_ascii=False).encode())
+launch(); tap("開始")
+end = state()["run"]["end"]
+sh(f"am force-stop {PKG}"); time.sleep(20); launch()
+now_ms = int(sh("date +%s").strip()) * 1000
+shown = None
+sh("uiautomator dump /sdcard/ui.xml")
+for n in ET.fromstring(sh("cat /sdcard/ui.xml")).iter("node"):
+    m = re.fullmatch(r"(\d\d):(\d\d)", n.get("text") or "")
+    if m:
+        shown = int(m[1]) * 60 + int(m[2])
+check("閉じて開き直しても残り時間が正しい", shown is not None and abs(shown - (end - now_ms) / 1000) <= 8)
+shot("13-restored")
+
 (OUT / "logcat.txt").write_bytes(adb("logcat", "-d", "-b", "crash"))
 (OUT / "results.txt").write_text("\n".join(("OK " if ok else "NG ") + n for n, ok in results) + "\n", encoding="utf-8")
 sys.exit(0 if all(ok for _, ok in results) else 1)
